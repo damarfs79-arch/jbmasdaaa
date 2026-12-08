@@ -24,6 +24,8 @@ defineProps({
 });
 
 const mobileMenuOpen = ref(false);
+const logoutModalOpen = ref(false);
+const isLoggingOut = ref(false);
 
 const menuGroups = [
     {
@@ -52,8 +54,16 @@ const menuGroups = [
     },
 ];
 
-function logout() {
-    router.post('/admin/logout');
+function confirmLogout() {
+    if (isLoggingOut.value) return;
+
+    isLoggingOut.value = true;
+    router.post('/admin/logout', {}, {
+        onFinish: () => {
+            isLoggingOut.value = false;
+            logoutModalOpen.value = false;
+        },
+    });
 }
 </script>
 
@@ -154,7 +164,7 @@ function logout() {
                                 type="button"
                                 aria-label="Keluar"
                                 class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-ink/[0.06] hover:text-sold focus-visible:outline-2 focus-visible:outline-accent-sky"
-                                @click="logout"
+                                @click="logoutModalOpen = true"
                             >
                                 <Icon name="logout" size-class="h-3.5 w-3.5" />
                                 <span class="hidden sm:inline">Keluar</span>
@@ -166,6 +176,44 @@ function logout() {
                 <main class="flex-1 p-4 sm:p-6 lg:p-8">
                     <slot />
                 </main>
+            </div>
+        </div>
+
+        <div
+            v-if="logoutModalOpen"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-logout-title"
+            @keydown.esc="!isLoggingOut && (logoutModalOpen = false)"
+            @click.self="!isLoggingOut && (logoutModalOpen = false)"
+        >
+            <div class="w-full max-w-md rounded-xl border border-[var(--admin-border)] bg-[var(--admin-card)] p-5 sm:p-6">
+                <h2 id="modal-logout-title" class="text-base font-bold text-ink">
+                    Konfirmasi Keluar
+                </h2>
+                <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+                    Yakin ingin keluar dari Admin Console? Anda perlu login ulang untuk mengakses dashboard.
+                </p>
+
+                <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+                    <button
+                        type="button"
+                        :disabled="isLoggingOut"
+                        class="w-full cursor-pointer rounded-lg border border-[var(--admin-border)] bg-[var(--admin-canvas)] px-4 py-2 text-sm font-medium text-ink-muted transition-colors hover:text-ink disabled:opacity-60 sm:w-auto focus-visible:outline-2 focus-visible:outline-accent-sky"
+                        @click="logoutModalOpen = false"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="isLoggingOut"
+                        class="w-full cursor-pointer rounded-lg bg-sold px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-600 disabled:opacity-60 sm:w-auto focus-visible:outline-2 focus-visible:outline-accent-sky"
+                        @click="confirmLogout"
+                    >
+                        {{ isLoggingOut ? 'Keluar...' : 'Ya, Keluar' }}
+                    </button>
+                </div>
             </div>
         </div>
     </div>
