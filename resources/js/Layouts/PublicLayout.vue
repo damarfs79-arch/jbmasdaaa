@@ -260,9 +260,6 @@ function adminContactHref() {
                                 <span>Lokasi: JB MAS DAAA JEMBER (Maps)</span>
                             </a>
                             <p class="pt-0.5 text-ink-muted">Admin siap membantu 24 jam</p>
-                            <div class="pt-0.5">
-                                <a href="/admin" class="font-medium text-accent-sky hover:underline">Admin Panel</a>
-                            </div>
                         </div>
                     </div>
                 </div>
