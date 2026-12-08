@@ -1,5 +1,9 @@
 <script setup>
+import { ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import Icon from '@/Components/Icon.vue';
+
+const showPassword = ref(false);
 
 const form = useForm({
     email: '',
@@ -42,14 +46,25 @@ function submit() {
 
                 <div>
                     <label for="login-password" class="mb-1.5 block text-xs font-medium text-ink-muted">Kata Sandi</label>
-                    <input
-                        id="login-password"
-                        v-model="form.password"
-                        type="password"
-                        required
-                        autocomplete="current-password"
-                        class="w-full rounded-lg border border-border-subtle bg-surface-alt px-3.5 py-2.5 text-sm text-ink focus:border-accent-sky focus:outline-none"
-                    >
+                    <div class="relative">
+                        <input
+                            id="login-password"
+                            v-model="form.password"
+                            :type="showPassword ? 'text' : 'password'"
+                            required
+                            autocomplete="current-password"
+                            class="w-full rounded-lg border border-border-subtle bg-surface-alt py-2.5 pr-10 pl-3.5 text-sm text-ink focus:border-accent-sky focus:outline-none"
+                        >
+                        <button
+                            type="button"
+                            :aria-label="showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'"
+                            :aria-pressed="showPassword"
+                            class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+                            @click="showPassword = !showPassword"
+                        >
+                            <Icon :name="showPassword ? 'eye-off' : 'eye'" size-class="h-4 w-4" />
+                        </button>
+                    </div>
                     <p v-if="form.errors.password" class="mt-1 text-xs text-sold">{{ form.errors.password }}</p>
                 </div>
 
