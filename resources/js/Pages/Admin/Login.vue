@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import Icon from '@/Components/Icon.vue';
 import ThemeSwitcher from '@/Components/ThemeSwitcher.vue';
 
@@ -27,15 +27,7 @@ function submit() {
     <Head title="Login Admin - MASDAAAJEMBER" />
 
     <div class="flex min-h-screen flex-col justify-between bg-canvas px-4 py-6 text-ink tabular-nums sm:px-6">
-        <div class="mx-auto flex w-full max-w-md items-center justify-between">
-            <Link
-                href="/"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent-sky/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
-            >
-                <Icon name="chevron-left" size-class="h-3.5 w-3.5" />
-                <span>Kembali ke Toko</span>
-            </Link>
-
+        <div class="mx-auto flex w-full max-w-md items-center justify-end">
             <ThemeSwitcher variant="admin" />
         </div>
 
