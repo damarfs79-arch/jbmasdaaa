@@ -625,4 +625,126 @@ class StorefrontAndAdminTest extends TestCase
         $this->delete("/admin/banners/{$seededBanner->id}")->assertRedirect();
         $this->assertDatabaseMissing('banners', ['id' => $seededBanner->id]);
     }
+
+    public function test_admin_jb_role_cannot_see_or_modify_cost_and_profit_or_access_super_admin_routes(): void
+    {
+        $game = Game::query()->firstOrFail();
+        $adminJb = User::query()->create([
+            'name' => 'Admin JB',
+            'email' => 'jb@masda.test',
+            'password' => 'password123',
+            'role' => User::ROLE_ADMIN,
+        ]);
+
+        // Dashboard omits capital/profit metrics and buy_price
+        $dashboard = $this->actingAs($adminJb)->get('/admin');
+        $dashboard->assertStatus(200)
+            ->assertDontSee('totalCapital')
+            ->assertDontSee('potentialProfit')
+            ->assertDontSee('realizedProfit')
+            ->assertDontSee('"buy_price"', false);
+
+        // Transactions omits buy_price_snapshot and profit
+        $txPage = $this->actingAs($adminJb)->get('/admin/transactions');
+        $txPage->assertStatus(200)
+            ->assertDontSee('buy_price_snapshot')
+            ->assertDontSee('"totalProfit"', false)
+            ->assertDontSee('"profit"', false);
+
+        // Super admin only routes return 403
+        $this->actingAs($adminJb)->get('/admin/profit-report')->assertStatus(403);
+        $this->actingAs($adminJb)->get('/admin/settings')->assertStatus(403);
+        $this->actingAs($adminJb)->put('/admin/settings', ['admin_whatsapp' => '08123'])->assertStatus(403);
+        $this->actingAs($adminJb)->get('/admin/users')->assertStatus(403);
+        $this->actingAs($adminJb)->post('/admin/users', [
+            'name' => 'Hacker',
+            'email' => 'hacker@masda.test',
+            'role' => User::ROLE_SUPER_ADMIN,
+            'password' => 'password123',
+        ])->assertStatus(403);
+
+        // Admin JB can create an account without buy_price (defaults to 0)
+        $this->actingAs($adminJb)->post('/admin/accounts', [
+            'code' => 'FF-JB-01',
+            'title' => 'FF JB #01',
+            'game_id' => $game->id,
+            'sell_price' => 400000,
+            'status' => 'ready',
+        ])->assertRedirect();
+
+        $created = Account::query()->where('code', 'FF-JB-01')->firstOrFail();
+        $this->assertSame(0, $created->buy_price);
+
+        // Editing an existing account by Admin JB ignores injected buy_price and preserves original modal
+        $existing = Account::query()->where('code', 'FF-001')->firstOrFail();
+        $originalBuyPrice = $existing->buy_price;
+
+        $this->actingAs($adminJb)->put("/admin/accounts/{$existing->id}", [
+            'code' => $existing->code,
+            'title' => 'Updated by JB',
+            'game_id' => $existing->game_id,
+            'buy_price' => 1,
+            'sell_price' => $existing->sell_price,
+            'status' => $existing->status,
+        ])->assertRedirect();
+
+        $existing->refresh();
+        $this->assertSame('Updated by JB', $existing->title);
+        $this->assertSame($originalBuyPrice, $existing->buy_price);
+    }
+
+    public function test_super_admin_can_manage_admin_users_and_sync_sold_account_cost(): void
+    {
+        $superAdmin = User::query()->where('email', 'admin@masda.test')->firstOrFail();
+        $this->assertTrue($superAdmin->isSuperAdmin());
+
+        $this->actingAs($superAdmin)->get('/admin/users')->assertStatus(200);
+
+        // Create Admin JB
+        $this->actingAs($superAdmin)->post('/admin/users', [
+            'name' => 'Staf JB 1',
+            'email' => 'staf1@masda.test',
+            'role' => User::ROLE_ADMIN,
+            'password' => 'secret1234',
+        ])->assertRedirect();
+
+        $staff = User::query()->where('email', 'staf1@masda.test')->firstOrFail();
+        $this->assertFalse($staff->isSuperAdmin());
+
+        // Cannot demote or delete self
+        $this->actingAs($superAdmin)->put("/admin/users/{$superAdmin->id}", [
+            'name' => $superAdmin->name,
+            'email' => $superAdmin->email,
+            'role' => User::ROLE_ADMIN,
+        ])->assertSessionHasErrors('role');
+
+        $this->actingAs($superAdmin)->delete("/admin/users/{$superAdmin->id}")
+            ->assertSessionHasErrors('delete');
+
+        // Can update and delete staff
+        $this->actingAs($superAdmin)->put("/admin/users/{$staff->id}", [
+            'name' => 'Staf JB Updated',
+            'email' => 'staf1@masda.test',
+            'role' => User::ROLE_ADMIN,
+        ])->assertRedirect();
+        $this->assertSame('Staf JB Updated', $staff->fresh()->name);
+
+        $this->actingAs($superAdmin)->delete("/admin/users/{$staff->id}")->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $staff->id]);
+
+        // Super Admin updating buy_price on already sold account updates transaction profit
+        $soldAccount = Account::query()->where('status', 'sold')->firstOrFail();
+        $this->actingAs($superAdmin)->put("/admin/accounts/{$soldAccount->id}", [
+            'code' => $soldAccount->code,
+            'title' => $soldAccount->title,
+            'game_id' => $soldAccount->game_id,
+            'buy_price' => 250000,
+            'sell_price' => $soldAccount->sell_price,
+            'status' => 'sold',
+        ])->assertRedirect();
+
+        $tx = $soldAccount->transactions()->firstOrFail();
+        $this->assertSame(250000, $tx->buy_price_snapshot);
+        $this->assertSame($tx->sold_price - 250000, $tx->profit);
+    }
 }

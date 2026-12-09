@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -43,8 +44,16 @@ Route::prefix('admin')->group(function () {
         Route::get('/transactions', [TransactionController::class, 'index'])->name('admin.transactions');
         Route::put('/transactions/{transaction}', [TransactionController::class, 'update'])->name('admin.transactions.update');
         Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy'])->name('admin.transactions.destroy');
-        Route::get('/profit-report', [DashboardController::class, 'profitReport'])->name('admin.profit-report');
-        Route::get('/settings', [DashboardController::class, 'settings'])->name('admin.settings');
-        Route::put('/settings', [DashboardController::class, 'updateSettings'])->name('admin.settings.update');
+
+        Route::middleware('super_admin')->group(function () {
+            Route::get('/profit-report', [DashboardController::class, 'profitReport'])->name('admin.profit-report');
+            Route::get('/settings', [DashboardController::class, 'settings'])->name('admin.settings');
+            Route::put('/settings', [DashboardController::class, 'updateSettings'])->name('admin.settings.update');
+
+            Route::get('/users', [AdminUserController::class, 'index'])->name('admin.users.index');
+            Route::post('/users', [AdminUserController::class, 'store'])->name('admin.users.store');
+            Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('admin.users.update');
+            Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
+        });
     });
 });

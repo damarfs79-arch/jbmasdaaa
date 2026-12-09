@@ -1,8 +1,11 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import Icon from '@/Components/Icon.vue';
 import { formatRupiah, formatThousands } from '@/utils/format';
+
+const page = usePage();
+const isSuperAdmin = computed(() => page.props.auth?.user?.role === 'super_admin');
 
 const props = defineProps({
     show: {
@@ -99,7 +102,7 @@ watch(
             form.code = acc.code;
             form.title = acc.title || '';
             form.game_id = acc.game_id;
-            form.buy_price = acc.buy_price;
+            form.buy_price = acc.buy_price ?? 0;
             form.sell_price = acc.sell_price;
             form.is_flash_sale = Boolean(acc.is_flash_sale);
             form.sale_price = acc.sale_price ?? '';
@@ -111,7 +114,7 @@ watch(
             form.image = null;
             form.images = [];
             form.remove_image_ids = [];
-            buyDisplay.value = formatThousands(acc.buy_price);
+            buyDisplay.value = acc.buy_price !== undefined ? formatThousands(acc.buy_price) : '';
             sellDisplay.value = formatThousands(acc.sell_price);
             saleDisplay.value = acc.sale_price ? formatThousands(acc.sale_price) : '';
             previewUrl.value = acc.primary_image || null;
@@ -195,17 +198,26 @@ function removeExistingGalleryImage(imageId) {
 }
 
 function submit() {
-    const payloadTransform = (data) => ({
-        ...data,
-        buy_price: data.buy_price === '' ? 0 : Number(data.buy_price),
-        sell_price: data.sell_price === '' ? 0 : Number(data.sell_price),
-        is_flash_sale: data.is_flash_sale ? 1 : 0,
-        sale_price: data.is_flash_sale && data.sale_price !== '' && data.sale_price !== null
-            ? Number(data.sale_price)
-            : null,
-        flash_sale_ends_at: data.is_flash_sale ? toIsoUtc(data.flash_sale_ends_at) : null,
-        ...(props.editingAccount ? { _method: 'put' } : {}),
-    });
+    const payloadTransform = (data) => {
+        const payload = {
+            ...data,
+            sell_price: data.sell_price === '' ? 0 : Number(data.sell_price),
+            is_flash_sale: data.is_flash_sale ? 1 : 0,
+            sale_price: data.is_flash_sale && data.sale_price !== '' && data.sale_price !== null
+                ? Number(data.sale_price)
+                : null,
+            flash_sale_ends_at: data.is_flash_sale ? toIsoUtc(data.flash_sale_ends_at) : null,
+            ...(props.editingAccount ? { _method: 'put' } : {}),
+        };
+
+        if (isSuperAdmin.value) {
+            payload.buy_price = data.buy_price === '' ? 0 : Number(data.buy_price);
+        } else {
+            delete payload.buy_price;
+        }
+
+        return payload;
+    };
 
     const targetUrl = props.editingAccount
         ? `/admin/accounts/${props.editingAccount.id}`
@@ -359,8 +371,8 @@ function submit() {
                         <p v-if="form.errors.title" class="mt-1 text-xs text-sold">{{ form.errors.title }}</p>
                     </div>
 
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div>
+                    <div class="grid gap-3" :class="isSuperAdmin ? 'sm:grid-cols-2' : ''">
+                        <div v-if="isSuperAdmin">
                             <label for="stock-buy" class="mb-1 block text-xs font-medium text-ink-muted">Harga Beli (Modal)</label>
                             <input
                                 id="stock-buy"
@@ -433,6 +445,7 @@ function submit() {
                     </div>
 
                     <div
+                        v-if="isSuperAdmin"
                         class="rounded-lg border px-3.5 py-2.5"
                         :class="computedProfit < 0 ? 'border-sold/40 bg-sold/10' : 'border-accent-sky/30 bg-surface-alt'"
                     >

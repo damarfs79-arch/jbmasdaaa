@@ -12,25 +12,27 @@ use Inertia\Response;
 
 class TransactionController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $isSuperAdmin = (bool) $request->user()?->isSuperAdmin();
+
         $games = Game::query()
             ->orderBy('sort_order')
             ->get(['id', 'name', 'slug']);
 
-        $transactions = Transaction::query()
+        $rawTransactions = Transaction::query()
             ->with('account:id,game_id,code,title,status', 'account.game:id,name,slug')
             ->latest('sold_at')
             ->latest('id')
-            ->get()
-            ->map(fn (Transaction $tx) => [
+            ->get();
+
+        $transactions = $rawTransactions->map(function (Transaction $tx) use ($isSuperAdmin) {
+            $item = [
                 'id' => $tx->id,
                 'account_id' => $tx->account_id,
                 'buyer_name' => $tx->buyer_name,
                 'buyer_contact' => $tx->buyer_contact,
                 'sold_price' => $tx->sold_price,
-                'buy_price_snapshot' => $tx->buy_price_snapshot,
-                'profit' => $tx->profit,
                 'sold_at' => $tx->sold_at?->toIso8601String(),
                 'notes' => $tx->notes,
                 'account' => $tx->account ? [
@@ -40,17 +42,29 @@ class TransactionController extends Controller
                     'status' => $tx->account->status,
                     'game' => $tx->account->game,
                 ] : null,
-            ])
-            ->values();
+            ];
+
+            if ($isSuperAdmin) {
+                $item['buy_price_snapshot'] = $tx->buy_price_snapshot;
+                $item['profit'] = $tx->profit;
+            }
+
+            return $item;
+        })->values();
+
+        $summary = [
+            'count' => $rawTransactions->count(),
+            'totalRevenue' => (int) $rawTransactions->sum('sold_price'),
+        ];
+
+        if ($isSuperAdmin) {
+            $summary['totalProfit'] = (int) $rawTransactions->sum('profit');
+        }
 
         return Inertia::render('Admin/Transactions', [
             'games' => $games,
             'transactions' => $transactions,
-            'summary' => [
-                'count' => $transactions->count(),
-                'totalRevenue' => (int) $transactions->sum('sold_price'),
-                'totalProfit' => (int) $transactions->sum('profit'),
-            ],
+            'summary' => $summary,
         ]);
     }
 

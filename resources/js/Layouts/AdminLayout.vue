@@ -1,10 +1,10 @@
 <script setup>
-import { ref } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import Icon from '@/Components/Icon.vue';
 import ThemeSwitcher from '@/Components/ThemeSwitcher.vue';
 
-defineProps({
+const props = defineProps({
     title: {
         type: String,
         default: 'Dashboard',
@@ -23,11 +23,17 @@ defineProps({
     },
 });
 
+const page = usePage();
+const authUser = computed(() => page.props.auth?.user || null);
+const isSuperAdmin = computed(() => authUser.value?.role === 'super_admin');
+const displayAdminName = computed(() => authUser.value?.name || props.adminName);
+const roleLabel = computed(() => (isSuperAdmin.value ? 'Super Admin' : 'Admin JB'));
+
 const mobileMenuOpen = ref(false);
 const logoutModalOpen = ref(false);
 const isLoggingOut = ref(false);
 
-const menuGroups = [
+const baseMenuGroups = [
     {
         label: 'Utama',
         items: [
@@ -48,11 +54,21 @@ const menuGroups = [
         label: 'Laporan & Sistem',
         items: [
             { key: 'transactions', label: 'Transaksi', href: '/admin/transactions', icon: 'receipt' },
-            { key: 'profit-report', label: 'Laporan Laba', href: '/admin/profit-report', icon: 'chart' },
-            { key: 'settings', label: 'Pengaturan', href: '/admin/settings', icon: 'settings' },
+            { key: 'profit-report', label: 'Laporan Laba', href: '/admin/profit-report', icon: 'chart', superAdminOnly: true },
+            { key: 'users', label: 'Kelola Admin', href: '/admin/users', icon: 'users', superAdminOnly: true },
+            { key: 'settings', label: 'Pengaturan', href: '/admin/settings', icon: 'settings', superAdminOnly: true },
         ],
     },
 ];
+
+const menuGroups = computed(() =>
+    baseMenuGroups
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => !item.superAdminOnly || isSuperAdmin.value),
+        }))
+        .filter((group) => group.items.length > 0),
+);
 
 function confirmLogout() {
     if (isLoggingOut.value) return;
@@ -153,9 +169,12 @@ function confirmLogout() {
 
                             <div class="flex items-center gap-2 text-xs text-ink-muted">
                                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-ink/[0.1] text-[11px] font-semibold text-ink">
-                                    {{ adminName.slice(0, 1).toUpperCase() }}
+                                    {{ displayAdminName.slice(0, 1).toUpperCase() }}
                                 </span>
-                                <span class="hidden font-medium text-ink sm:inline">{{ adminName }}</span>
+                                <span class="hidden font-medium text-ink sm:inline">{{ displayAdminName }}</span>
+                                <span class="hidden rounded border border-[var(--admin-border)] bg-[var(--admin-card)] px-1.5 py-0.5 text-[10px] font-medium text-ink-muted md:inline">
+                                    {{ roleLabel }}
+                                </span>
                             </div>
 
                             <span class="h-4 w-px bg-[var(--admin-border)]" aria-hidden="true" />

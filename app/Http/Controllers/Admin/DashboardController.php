@@ -17,26 +17,33 @@ class DashboardController extends Controller
 {
     public function index(Request $request): Response
     {
+        $isSuperAdmin = (bool) $request->user()?->isSuperAdmin();
+
         $games = Game::query()
             ->orderBy('sort_order')
             ->get(['id', 'name', 'slug', 'accent_color']);
 
+        $columns = [
+            'id',
+            'game_id',
+            'code',
+            'title',
+            'sell_price',
+            'sale_price',
+            'is_flash_sale',
+            'flash_sale_ends_at',
+            'status',
+            'login_via',
+            'summary',
+            'private_notes',
+        ];
+
+        if ($isSuperAdmin) {
+            $columns[] = 'buy_price';
+        }
+
         $allAccounts = Account::query()
-            ->select([
-                'id',
-                'game_id',
-                'code',
-                'title',
-                'buy_price',
-                'sell_price',
-                'sale_price',
-                'is_flash_sale',
-                'flash_sale_ends_at',
-                'status',
-                'login_via',
-                'summary',
-                'private_notes',
-            ])
+            ->select($columns)
             ->with([
                 'game:id,name,slug,accent_color',
                 'primaryImage:id,account_id,image_path',
@@ -52,10 +59,13 @@ class DashboardController extends Controller
             'readyCount' => $readyAccounts->count(),
             'bookedCount' => $allAccounts->where('status', 'booked')->count(),
             'soldCount' => $allAccounts->where('status', 'sold')->count(),
-            'totalCapital' => (int) $readyAccounts->sum('buy_price'),
-            'potentialProfit' => (int) $readyAccounts->sum(fn (Account $a) => $a->sell_price - $a->buy_price),
-            'realizedProfit' => (int) Transaction::query()->sum('profit'),
         ];
+
+        if ($isSuperAdmin) {
+            $metrics['totalCapital'] = (int) $readyAccounts->sum('buy_price');
+            $metrics['potentialProfit'] = (int) $readyAccounts->sum(fn (Account $a) => $a->sell_price - $a->buy_price);
+            $metrics['realizedProfit'] = (int) Transaction::query()->sum('profit');
+        }
 
         $gameBreakdown = $games->map(fn (Game $game) => [
             'id' => $game->id,
@@ -65,30 +75,37 @@ class DashboardController extends Controller
             'count' => $allAccounts->where('game_id', $game->id)->count(),
         ])->values();
 
-        $accounts = $allAccounts->map(fn (Account $account) => [
-            'id' => $account->id,
-            'game_id' => $account->game_id,
-            'code' => $account->code,
-            'title' => $account->title,
-            'buy_price' => $account->buy_price,
-            'sell_price' => $account->sell_price,
-            'sale_price' => $account->sale_price,
-            'is_flash_sale' => $account->is_flash_sale,
-            'flash_sale_ends_at' => $account->flash_sale_ends_at?->toIso8601String(),
-            'status' => $account->status,
-            'login_via' => $account->login_via,
-            'summary' => $account->summary,
-            'private_notes' => $account->private_notes,
-            'game' => $account->game,
-            'primary_image' => $account->primaryImage
-                ? '/storage/'.ltrim($account->primaryImage->image_path, '/')
-                : null,
-            'images' => $account->images->map(fn ($img) => [
-                'id' => $img->id,
-                'url' => '/storage/'.ltrim($img->image_path, '/'),
-                'is_primary' => $img->is_primary,
-            ])->values(),
-        ])->values();
+        $accounts = $allAccounts->map(function (Account $account) use ($isSuperAdmin) {
+            $item = [
+                'id' => $account->id,
+                'game_id' => $account->game_id,
+                'code' => $account->code,
+                'title' => $account->title,
+                'sell_price' => $account->sell_price,
+                'sale_price' => $account->sale_price,
+                'is_flash_sale' => $account->is_flash_sale,
+                'flash_sale_ends_at' => $account->flash_sale_ends_at?->toIso8601String(),
+                'status' => $account->status,
+                'login_via' => $account->login_via,
+                'summary' => $account->summary,
+                'private_notes' => $account->private_notes,
+                'game' => $account->game,
+                'primary_image' => $account->primaryImage
+                    ? '/storage/'.ltrim($account->primaryImage->image_path, '/')
+                    : null,
+                'images' => $account->images->map(fn ($img) => [
+                    'id' => $img->id,
+                    'url' => '/storage/'.ltrim($img->image_path, '/'),
+                    'is_primary' => $img->is_primary,
+                ])->values(),
+            ];
+
+            if ($isSuperAdmin) {
+                $item['buy_price'] = $account->buy_price;
+            }
+
+            return $item;
+        })->values();
 
         return Inertia::render('Admin/Dashboard', [
             'metrics' => $metrics,

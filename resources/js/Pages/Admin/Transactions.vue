@@ -1,10 +1,13 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import MetricCard from '@/Components/Admin/MetricCard.vue';
 import Icon from '@/Components/Icon.vue';
 import { formatRupiah, formatThousands } from '@/utils/format';
+
+const page = usePage();
+const isSuperAdmin = computed(() => page.props.auth?.user?.role === 'super_admin');
 
 const props = defineProps({
     games: {
@@ -134,10 +137,20 @@ function confirmDelete() {
         active-menu="transactions"
     >
         <div class="space-y-6">
-            <section class="grid gap-4 sm:grid-cols-3" aria-label="Ringkasan transaksi">
+            <section
+                class="grid gap-4"
+                :class="isSuperAdmin ? 'sm:grid-cols-3' : 'sm:grid-cols-2'"
+                aria-label="Ringkasan transaksi"
+            >
                 <MetricCard label="Total Transaksi" :value="summary.count" icon="receipt" tone="blue" />
                 <MetricCard label="Total Omzet" :value="formatRupiah(summary.totalRevenue)" icon="wallet" tone="sky" />
-                <MetricCard label="Total Laba Realisasi" :value="formatRupiah(summary.totalProfit)" icon="award" tone="green" />
+                <MetricCard
+                    v-if="isSuperAdmin"
+                    label="Total Laba Realisasi"
+                    :value="formatRupiah(summary.totalProfit)"
+                    icon="award"
+                    tone="green"
+                />
             </section>
 
             <section class="overflow-hidden rounded-lg border border-[var(--admin-border)] bg-[var(--admin-card)]">
@@ -189,9 +202,9 @@ function confirmDelete() {
                                     <th class="py-2.5 pr-3 pl-5 font-medium">Akun</th>
                                     <th class="px-3 py-2.5 font-medium">Pembeli</th>
                                     <th class="px-3 py-2.5 font-medium">Tanggal</th>
-                                    <th class="px-3 py-2.5 text-right font-medium">Modal</th>
+                                    <th v-if="isSuperAdmin" class="px-3 py-2.5 text-right font-medium">Modal</th>
                                     <th class="px-3 py-2.5 text-right font-medium">Terjual</th>
-                                    <th class="px-3 py-2.5 text-right font-medium">Laba</th>
+                                    <th v-if="isSuperAdmin" class="px-3 py-2.5 text-right font-medium">Laba</th>
                                     <th class="py-2.5 pr-5 pl-3 text-right font-medium">Aksi</th>
                                 </tr>
                             </thead>
@@ -217,13 +230,14 @@ function confirmDelete() {
                                     <td class="px-3 py-3 whitespace-nowrap text-ink-muted">
                                         {{ formatDateTime(tx.sold_at) }}
                                     </td>
-                                    <td class="px-3 py-3 text-right whitespace-nowrap text-ink-muted">
+                                    <td v-if="isSuperAdmin" class="px-3 py-3 text-right whitespace-nowrap text-ink-muted">
                                         {{ formatRupiah(tx.buy_price_snapshot) }}
                                     </td>
                                     <td class="px-3 py-3 text-right whitespace-nowrap font-semibold text-ink">
                                         {{ formatRupiah(tx.sold_price) }}
                                     </td>
                                     <td
+                                        v-if="isSuperAdmin"
                                         class="px-3 py-3 text-right whitespace-nowrap font-semibold"
                                         :class="tx.profit < 0 ? 'text-sold' : 'text-ready'"
                                     >
@@ -293,8 +307,11 @@ function confirmDelete() {
                                 <span>{{ formatDateTime(tx.sold_at) }}</span>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-2 rounded-md border border-[var(--admin-border-subtle)] bg-[var(--admin-canvas)] px-3 py-2 tabular-nums">
-                                <div>
+                            <div
+                                class="grid gap-2 rounded-md border border-[var(--admin-border-subtle)] bg-[var(--admin-canvas)] px-3 py-2 tabular-nums"
+                                :class="isSuperAdmin ? 'grid-cols-3' : 'grid-cols-1'"
+                            >
+                                <div v-if="isSuperAdmin">
                                     <div class="text-[10px] text-ink-muted">Modal</div>
                                     <div class="font-medium text-ink-muted">{{ formatRupiah(tx.buy_price_snapshot) }}</div>
                                 </div>
@@ -302,7 +319,7 @@ function confirmDelete() {
                                     <div class="text-[10px] text-ink-muted">Terjual</div>
                                     <div class="font-semibold text-ink">{{ formatRupiah(tx.sold_price) }}</div>
                                 </div>
-                                <div class="text-right">
+                                <div v-if="isSuperAdmin" class="text-right">
                                     <div class="text-[10px] text-ink-muted">Laba</div>
                                     <div class="font-semibold" :class="tx.profit < 0 ? 'text-sold' : 'text-ready'">
                                         {{ formatRupiah(tx.profit) }}
@@ -382,7 +399,7 @@ function confirmDelete() {
                         <p v-if="form.errors.sold_price" class="mt-1 text-xs text-sold">{{ form.errors.sold_price }}</p>
                     </div>
 
-                    <div class="rounded-lg border border-border-subtle bg-surface-alt px-3.5 py-2.5 text-xs">
+                    <div v-if="isSuperAdmin" class="rounded-lg border border-border-subtle bg-surface-alt px-3.5 py-2.5 text-xs">
                         <span class="text-ink-muted">Modal: {{ formatRupiah(editingTx.buy_price_snapshot) }} &bull; </span>
                         <span :class="liveProfit < 0 ? 'font-bold text-sold' : 'font-bold text-ready'">
                             Laba: {{ formatRupiah(liveProfit) }}

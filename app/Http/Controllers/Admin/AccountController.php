@@ -19,10 +19,11 @@ class AccountController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
-        $validated = $this->validateAccount($request);
+        $isSuperAdmin = (bool) $request->user()?->isSuperAdmin();
+        $validated = $this->validateAccount($request, isSuperAdmin: $isSuperAdmin);
 
-        DB::transaction(function () use ($request, $validated) {
-            $attributes = $this->accountAttributes($validated);
+        DB::transaction(function () use ($request, $validated, $isSuperAdmin) {
+            $attributes = $this->accountAttributes($validated, isSuperAdmin: $isSuperAdmin, isCreate: true);
             $baseSlug = Str::limit(Str::slug($validated['code'].'-'.$attributes['title']), 240, '');
             $attributes['slug'] = trim($baseSlug, '-').'-'.Str::lower(Str::random(4));
             $attributes['sold_at'] = $validated['status'] === 'sold' ? now() : null;
@@ -41,12 +42,13 @@ class AccountController extends Controller
 
     public function update(Request $request, Account $account): RedirectResponse
     {
-        $validated = $this->validateAccount($request, $account);
+        $isSuperAdmin = (bool) $request->user()?->isSuperAdmin();
+        $validated = $this->validateAccount($request, $account, $isSuperAdmin);
 
-        DB::transaction(function () use ($request, $validated, $account) {
+        DB::transaction(function () use ($request, $validated, $account, $isSuperAdmin) {
             $previousStatus = $account->status;
 
-            $attributes = $this->accountAttributes($validated);
+            $attributes = $this->accountAttributes($validated, isSuperAdmin: $isSuperAdmin, isCreate: false);
             $attributes['sold_at'] = $validated['status'] === 'sold' ? ($account->sold_at ?? now()) : null;
 
             $account->update($attributes);
@@ -57,6 +59,13 @@ class AccountController extends Controller
                 $this->recordSaleTransaction($account);
             } elseif ($previousStatus === 'sold' && $account->status !== 'sold') {
                 $account->transactions()->delete();
+            } elseif ($previousStatus === 'sold' && $account->status === 'sold' && $isSuperAdmin) {
+                $account->transactions()->get()->each(function (Transaction $tx) use ($account) {
+                    $tx->update([
+                        'buy_price_snapshot' => $account->buy_price,
+                        'profit' => $tx->sold_price - $account->buy_price,
+                    ]);
+                });
             }
         });
 
@@ -74,13 +83,13 @@ class AccountController extends Controller
         return redirect()->back();
     }
 
-    private function validateAccount(Request $request, ?Account $account = null): array
+    private function validateAccount(Request $request, ?Account $account = null, bool $isSuperAdmin = false): array
     {
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:50', Rule::unique('accounts', 'code')->ignore($account?->id)],
             'title' => ['nullable', 'string', 'max:150'],
             'game_id' => ['required', 'exists:games,id'],
-            'buy_price' => ['required', 'integer', 'min:0'],
+            'buy_price' => $isSuperAdmin ? ['required', 'integer', 'min:0'] : ['nullable'],
             'sell_price' => ['required', 'integer', 'min:0'],
             'is_flash_sale' => ['nullable', 'boolean'],
             'sale_price' => ['nullable', 'integer', 'min:0'],
@@ -116,15 +125,14 @@ class AccountController extends Controller
         return $validated;
     }
 
-    private function accountAttributes(array $validated): array
+    private function accountAttributes(array $validated, bool $isSuperAdmin = false, bool $isCreate = false): array
     {
         $isFlashSale = $validated['is_flash_sale'];
 
-        return [
+        $attributes = [
             'game_id' => $validated['game_id'],
             'code' => $validated['code'],
             'title' => $validated['title'] ?: $validated['code'],
-            'buy_price' => $validated['buy_price'],
             'sell_price' => $validated['sell_price'],
             'is_flash_sale' => $isFlashSale,
             'sale_price' => $isFlashSale ? $validated['sale_price'] : null,
@@ -136,6 +144,14 @@ class AccountController extends Controller
             'summary' => $validated['summary'] ?? null,
             'private_notes' => $validated['private_notes'] ?? null,
         ];
+
+        if ($isSuperAdmin) {
+            $attributes['buy_price'] = (int) $validated['buy_price'];
+        } elseif ($isCreate) {
+            $attributes['buy_price'] = 0;
+        }
+
+        return $attributes;
     }
 
     private function syncAccountImages(Request $request, Account $account, array $removeImageIds): void

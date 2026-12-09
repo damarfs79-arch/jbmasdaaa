@@ -32,6 +32,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const isSuperAdmin = computed(() => page.props.auth?.user?.role === 'super_admin');
 const modalOpen = ref(false);
 const editingAccount = ref(null);
 const deletingAccount = ref(null);
@@ -69,7 +70,10 @@ const pageMeta = computed(() => {
     if (activeMenu.value === 'all-stock') {
         return { title: 'Semua Stok', subtitle: 'Kelola seluruh data stok akun.' };
     }
-    return { title: 'Dashboard', subtitle: 'Ringkasan stok, modal, dan keuntungan.' };
+    return {
+        title: 'Dashboard',
+        subtitle: isSuperAdmin.value ? 'Ringkasan stok, modal, dan keuntungan.' : 'Ringkasan dan pengelolaan stok akun.',
+    };
 });
 
 function openCreateModal() {
@@ -157,8 +161,8 @@ function confirmDeleteAccount() {
                     </div>
                 </section>
 
-                <!-- Band 2: Nilai & profitabilitas -->
-                <section class="grid gap-4 sm:grid-cols-3" aria-label="Metrik nilai dan keuntungan">
+                <!-- Band 2: Nilai & profitabilitas (khusus Super Admin) -->
+                <section v-if="isSuperAdmin" class="grid gap-4 sm:grid-cols-3" aria-label="Metrik nilai dan keuntungan">
                     <MetricCard
                         label="Total Modal Stok"
                         :value="formatRupiah(metrics.totalCapital)"
