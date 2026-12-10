@@ -77,7 +77,7 @@ function resetFilters() {
 <template>
     <SeoHead :seo="seo" fallback-title="Katalog Stok Akun Game - MAS DAAA JEMBER" />
 
-    <PublicLayout :admin-whatsapp="adminWhatsapp">
+    <PublicLayout :admin-whatsapp="adminWhatsapp" :whatsapp-admins="settings?.whatsapp_admins || []">
         <div class="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
             <nav class="flex items-center gap-2 text-xs font-medium text-ink-muted uppercase" aria-label="Breadcrumb">
                 <Link href="/" class="hover:text-ink">HOME</Link>

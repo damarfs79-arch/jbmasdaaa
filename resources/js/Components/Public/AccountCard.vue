@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import Icon from '@/Components/Icon.vue';
-import { buildWhatsAppOrderUrl, formatRupiah, getEffectivePrice, isFlashSaleActive } from '@/utils/format';
+import { useWhatsappPicker } from '@/composables/useWhatsappPicker';
+import { buildWhatsAppOrderUrl, formatRupiah, getEffectivePrice, isFlashSaleActive, resolveWhatsappAdmins } from '@/utils/format';
 
 const props = defineProps({
     account: {
@@ -14,6 +15,14 @@ const props = defineProps({
         default: '',
     },
 });
+
+const page = usePage();
+const { openAccountOrder } = useWhatsappPicker();
+const resolvedAdmins = computed(() =>
+    resolveWhatsappAdmins(page.props.settings?.whatsapp_admins, props.adminWhatsapp || page.props.settings?.admin_whatsapp),
+);
+const hasMultipleAdmins = computed(() => resolvedAdmins.value.length > 1);
+const primaryPhone = computed(() => resolvedAdmins.value[0]?.phone || props.adminWhatsapp);
 
 const imageLoadError = ref(false);
 watch(() => props.account.primary_image, () => {
@@ -45,7 +54,7 @@ const statusClass = computed(() => {
     return 'bg-sold/15 text-sold border-sold/30';
 });
 
-const waHref = computed(() => buildWhatsAppOrderUrl(props.adminWhatsapp, props.account));
+const waHref = computed(() => buildWhatsAppOrderUrl(primaryPhone.value, props.account));
 </script>
 
 <template>
@@ -131,8 +140,19 @@ const waHref = computed(() => buildWhatsAppOrderUrl(props.adminWhatsapp, props.a
                 </div>
             </div>
 
+            <button
+                v-if="account.status === 'ready' && hasMultipleAdmins"
+                type="button"
+                :aria-label="`Pesan ${account.title}`"
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky"
+                @click="openAccountOrder(account)"
+            >
+                <Icon name="message" size-class="h-3.5 w-3.5" />
+                <span>Pesan</span>
+            </button>
+
             <a
-                v-if="account.status === 'ready' && waHref"
+                v-else-if="account.status === 'ready' && waHref"
                 :href="waHref"
                 target="_blank"
                 rel="noopener noreferrer"

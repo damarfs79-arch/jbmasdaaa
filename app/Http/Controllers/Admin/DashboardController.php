@@ -237,8 +237,21 @@ class DashboardController extends Controller
 
     public function settings(): Response
     {
+        $adminWhatsapp = Setting::getValue('admin_whatsapp', '');
+        $whatsappAdmins = Setting::parseWhatsappAdmins(
+            Setting::getValue('whatsapp_admins'),
+            $adminWhatsapp,
+        );
+
+        if ($whatsappAdmins === []) {
+            $whatsappAdmins = [
+                ['name' => 'Admin 1', 'phone' => '', 'note' => ''],
+            ];
+        }
+
         return Inertia::render('Admin/Settings', [
-            'adminWhatsapp' => Setting::getValue('admin_whatsapp', ''),
+            'adminWhatsapp' => $adminWhatsapp,
+            'whatsappAdmins' => $whatsappAdmins,
             'paymentMethods' => Setting::getValue('payment_methods', 'Transfer bank dan e-wallet sesuai arahan admin resmi.'),
             'warrantyTerms' => Setting::getValue('warranty_terms', 'Garansi keamanan akun sesuai ketentuan toko.'),
         ]);
@@ -246,14 +259,43 @@ class DashboardController extends Controller
 
     public function updateSettings(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'admin_whatsapp' => ['required', 'string', 'max:30'],
+        $rules = [
             'payment_methods' => ['nullable', 'string', 'max:500'],
             'warranty_terms' => ['nullable', 'string', 'max:1000'],
+        ];
+
+        if ($request->has('whatsapp_admins')) {
+            $rules['whatsapp_admins'] = ['required', 'array', 'min:1', 'max:10'];
+            $rules['whatsapp_admins.*.name'] = ['required', 'string', 'max:60'];
+            $rules['whatsapp_admins.*.phone'] = ['required', 'string', 'max:30', 'regex:/\d/'];
+            $rules['whatsapp_admins.*.note'] = ['nullable', 'string', 'max:80'];
+        } else {
+            $rules['admin_whatsapp'] = ['required', 'string', 'max:30'];
+        }
+
+        $validated = $request->validate($rules, [
+            'whatsapp_admins.required' => 'Minimal harus ada 1 kontak admin WhatsApp.',
+            'whatsapp_admins.*.name.required' => 'Nama admin wajib diisi.',
+            'whatsapp_admins.*.phone.required' => 'Nomor WhatsApp wajib diisi.',
+            'whatsapp_admins.*.phone.regex' => 'Nomor WhatsApp harus berisi angka yang valid.',
         ]);
 
+        if ($request->has('whatsapp_admins')) {
+            $admins = array_values(array_map(fn (array $item) => [
+                'name' => trim($item['name']),
+                'phone' => trim($item['phone'], " \t\n\r\0\x0B[]"),
+                'note' => trim((string) ($item['note'] ?? '')),
+            ], $validated['whatsapp_admins']));
+        } else {
+            $singlePhone = trim($validated['admin_whatsapp'], " \t\n\r\0\x0B[]");
+            $admins = [
+                ['name' => 'Admin 1', 'phone' => $singlePhone, 'note' => ''],
+            ];
+        }
+
         $entries = [
-            'admin_whatsapp' => trim($validated['admin_whatsapp'], " \t\n\r\0\x0B[]"),
+            'admin_whatsapp' => $admins[0]['phone'],
+            'whatsapp_admins' => json_encode($admins, JSON_UNESCAPED_UNICODE),
             'payment_methods' => trim((string) ($validated['payment_methods'] ?? '')) ?: 'Transfer bank dan e-wallet sesuai arahan admin resmi.',
             'warranty_terms' => trim((string) ($validated['warranty_terms'] ?? '')) ?: 'Garansi keamanan akun sesuai ketentuan toko.',
         ];

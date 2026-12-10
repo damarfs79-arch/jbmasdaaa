@@ -62,10 +62,24 @@ class StorefrontCache
 
     public static function publicSettings(): Collection
     {
-        $items = Cache::remember(self::SETTINGS_KEY, self::TTL_SECONDS, fn () => Setting::query()
-            ->whereIn('key', ['admin_whatsapp', 'payment_methods', 'warranty_terms'])
-            ->pluck('value', 'key')
-            ->all());
+        $items = Cache::remember(self::SETTINGS_KEY, self::TTL_SECONDS, function () {
+            $raw = Setting::query()
+                ->whereIn('key', ['admin_whatsapp', 'whatsapp_admins', 'payment_methods', 'warranty_terms'])
+                ->pluck('value', 'key')
+                ->all();
+
+            $admins = Setting::parseWhatsappAdmins(
+                $raw['whatsapp_admins'] ?? null,
+                $raw['admin_whatsapp'] ?? null,
+            );
+
+            $raw['whatsapp_admins'] = $admins;
+            if ($admins !== [] && empty($raw['admin_whatsapp'])) {
+                $raw['admin_whatsapp'] = $admins[0]['phone'];
+            }
+
+            return $raw;
+        });
 
         return collect(is_array($items) ? $items : []);
     }

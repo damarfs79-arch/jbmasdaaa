@@ -61,6 +61,29 @@ export function buildWhatsAppOrderUrl(adminWhatsapp, account) {
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
+export function buildWhatsAppGeneralUrl(adminWhatsapp) {
+    const digits = normalizeWhatsappNumber(adminWhatsapp);
+    if (!digits) {
+        return null;
+    }
+
+    const message = 'Halo Admin MASDAAAJEMBER, saya ingin bertanya tentang stok akun.';
+    return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+export function resolveWhatsappAdmins(whatsappAdmins, fallbackPhone = '') {
+    const valid = Array.isArray(whatsappAdmins)
+        ? whatsappAdmins.filter((item) => normalizeWhatsappNumber(item?.phone))
+        : [];
+
+    if (valid.length > 0) {
+        return valid;
+    }
+
+    const digits = normalizeWhatsappNumber(fallbackPhone);
+    return digits ? [{ name: 'Admin Resmi', phone: fallbackPhone, note: '' }] : [];
+}
+
 export const STATUS_FILTER_OPTIONS = [
     { value: 'all', label: 'Semua Status' },
     { value: 'ready', label: 'Ready' },

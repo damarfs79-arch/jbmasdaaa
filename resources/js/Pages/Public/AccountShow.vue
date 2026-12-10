@@ -5,7 +5,8 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
 import SeoHead from '@/Components/SeoHead.vue';
 import StatusBadge from '@/Components/Admin/StatusBadge.vue';
 import Icon from '@/Components/Icon.vue';
-import { buildWhatsAppOrderUrl, formatRupiah, getEffectivePrice, isFlashSaleActive } from '@/utils/format';
+import { useWhatsappPicker } from '@/composables/useWhatsappPicker';
+import { buildWhatsAppOrderUrl, formatRupiah, getEffectivePrice, isFlashSaleActive, resolveWhatsappAdmins } from '@/utils/format';
 
 const props = defineProps({
     account: {
@@ -23,6 +24,9 @@ const props = defineProps({
 });
 
 const adminWhatsapp = computed(() => props.settings?.admin_whatsapp || '');
+const whatsappAdmins = computed(() => resolveWhatsappAdmins(props.settings?.whatsapp_admins, adminWhatsapp.value));
+const hasMultipleAdmins = computed(() => whatsappAdmins.value.length > 1);
+const primaryAdminPhone = computed(() => whatsappAdmins.value[0]?.phone || adminWhatsapp.value);
 const paymentMethods = computed(() => props.settings?.payment_methods || 'Transfer bank dan e-wallet sesuai arahan admin resmi.');
 const warrantyTerms = computed(() => props.settings?.warranty_terms || 'Garansi keamanan akun sesuai ketentuan toko.');
 
@@ -58,7 +62,8 @@ const discountPercent = computed(() => {
     return 0;
 });
 
-const waHref = computed(() => buildWhatsAppOrderUrl(adminWhatsapp.value, props.account));
+const { openAccountOrder } = useWhatsappPicker();
+const waHref = computed(() => buildWhatsAppOrderUrl(primaryAdminPhone.value, props.account));
 
 function prevImage() {
     if (gallery.value.length <= 1) return;
@@ -74,7 +79,7 @@ function nextImage() {
 <template>
     <SeoHead :seo="seo" :fallback-title="`${account.code} (${account.title}) - MAS DAAA JEMBER`" />
 
-    <PublicLayout :admin-whatsapp="adminWhatsapp">
+    <PublicLayout :admin-whatsapp="adminWhatsapp" :whatsapp-admins="settings?.whatsapp_admins || []">
         <div class="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
             <!-- Breadcrumb -->
             <nav class="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted uppercase" aria-label="Breadcrumb">
@@ -251,8 +256,18 @@ function nextImage() {
 
                         <!-- Buy CTA -->
                         <div class="mt-5">
+                            <button
+                                v-if="account.status === 'ready' && hasMultipleAdmins"
+                                type="button"
+                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky"
+                                @click="openAccountOrder(account)"
+                            >
+                                <Icon name="message" size-class="h-4 w-4" />
+                                <span>Pesan via WhatsApp</span>
+                            </button>
+
                             <a
-                                v-if="account.status === 'ready' && waHref"
+                                v-else-if="account.status === 'ready' && waHref"
                                 :href="waHref"
                                 target="_blank"
                                 rel="noopener noreferrer"

@@ -77,6 +77,9 @@ class DatabaseSeeder extends Seeder
 
         $settings = [
             'admin_whatsapp' => '6285189521722',
+            'whatsapp_admins' => json_encode([
+                ['name' => 'Admin 1', 'phone' => '6285189521722', 'note' => 'Fast Respon'],
+            ]),
             'payment_methods' => 'Transfer bank dan e-wallet sesuai arahan admin resmi.',
             'warranty_terms' => 'Garansi keamanan akun sesuai ketentuan toko.',
         ];

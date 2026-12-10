@@ -747,4 +747,30 @@ class StorefrontAndAdminTest extends TestCase
         $this->assertSame(250000, $tx->buy_price_snapshot);
         $this->assertSame($tx->sold_price - 250000, $tx->profit);
     }
+
+    public function test_super_admin_can_save_multiple_whatsapp_admins_and_expose_them_to_storefront(): void
+    {
+        $superAdmin = User::query()->where('email', 'admin@masda.test')->firstOrFail();
+
+        $this->actingAs($superAdmin)->put('/admin/settings', [
+            'whatsapp_admins' => [
+                ['name' => 'Admin 1', 'phone' => '081111111111', 'note' => 'Fast Respon'],
+                ['name' => 'Admin 2', 'phone' => '+62 822-2222-2222', 'note' => 'Rekber'],
+            ],
+            'payment_methods' => 'BCA, Dana, QRIS',
+            'warranty_terms' => 'Garansi aman 7 hari',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('settings', [
+            'key' => 'admin_whatsapp',
+            'value' => '081111111111',
+        ]);
+
+        $response = $this->get('/');
+        $response->assertStatus(200)
+            ->assertSee('Admin 1')
+            ->assertSee('Fast Respon')
+            ->assertSee('Admin 2')
+            ->assertSee('Rekber');
+    }
 }

@@ -95,7 +95,7 @@ function resetFilters() {
 <template>
     <SeoHead :seo="seo" />
 
-    <PublicLayout :admin-whatsapp="adminWhatsapp">
+    <PublicLayout :admin-whatsapp="adminWhatsapp" :whatsapp-admins="settings?.whatsapp_admins || []">
         <div class="mx-auto w-full max-w-6xl space-y-10 px-4 py-8 sm:px-6">
             <BannerSlider :banners="banners" @cta-click="filterAndScroll" />
 

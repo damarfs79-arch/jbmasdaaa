@@ -4,18 +4,29 @@ import { Link, usePage } from '@inertiajs/vue3';
 import GamingBackdrop from '@/Components/GamingBackdrop.vue';
 import Icon from '@/Components/Icon.vue';
 import ThemeSwitcher from '@/Components/ThemeSwitcher.vue';
-import { normalizeWhatsappNumber } from '@/utils/format';
+import WhatsAppAdminModal from '@/Components/Public/WhatsAppAdminModal.vue';
+import { useWhatsappPicker } from '@/composables/useWhatsappPicker';
+import { buildWhatsAppGeneralUrl, resolveWhatsappAdmins } from '@/utils/format';
 
 const props = defineProps({
     adminWhatsapp: {
         type: String,
         default: '',
     },
+    whatsappAdmins: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const page = usePage();
 const mobileMenuOpen = ref(false);
 const activeKey = ref('home');
+const { isOpen: waModalOpen, targetAccount: waModalAccount, openGeneralContact, closePicker } = useWhatsappPicker();
+
+const resolvedAdmins = computed(() => resolveWhatsappAdmins(props.whatsappAdmins, props.adminWhatsapp));
+const hasMultipleAdmins = computed(() => resolvedAdmins.value.length > 1);
+const primaryAdminPhone = computed(() => resolvedAdmins.value[0]?.phone || props.adminWhatsapp || '');
 
 const isHome = computed(() => page.url === '/' || page.url.startsWith('/#'));
 
@@ -54,12 +65,7 @@ function selectMobileItem(key) {
 }
 
 function adminContactHref() {
-    const digits = normalizeWhatsappNumber(props.adminWhatsapp);
-    if (!digits) {
-        return '/#stok';
-    }
-    const text = encodeURIComponent('Halo Admin MASDAAAJEMBER, saya ingin bertanya tentang stok akun.');
-    return `https://wa.me/${digits}?text=${text}`;
+    return buildWhatsAppGeneralUrl(primaryAdminPhone.value) || '/#stok';
 }
 </script>
 
@@ -109,7 +115,17 @@ function adminContactHref() {
                     <div class="flex items-center gap-2">
                         <ThemeSwitcher />
 
+                        <button
+                            v-if="hasMultipleAdmins"
+                            type="button"
+                            class="hidden shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover)] md:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky"
+                            @click="openGeneralContact"
+                        >
+                            <Icon name="message" size-class="h-4 w-4" />
+                            <span>Hubungi Admin</span>
+                        </button>
                         <a
+                            v-else
                             :href="adminContactHref()"
                             :target="adminContactHref().startsWith('http') ? '_blank' : undefined"
                             rel="noopener noreferrer"
@@ -163,7 +179,17 @@ function adminContactHref() {
                         </div>
 
                         <div class="mt-3 border-t border-border-subtle pt-3">
+                            <button
+                                v-if="hasMultipleAdmins"
+                                type="button"
+                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky"
+                                @click="mobileMenuOpen = false; openGeneralContact()"
+                            >
+                                <Icon name="message" size-class="h-4 w-4" />
+                                <span>Hubungi Admin</span>
+                            </button>
                             <a
+                                v-else
                                 :href="adminContactHref()"
                                 :target="adminContactHref().startsWith('http') ? '_blank' : undefined"
                                 rel="noopener noreferrer"
@@ -223,14 +249,24 @@ function adminContactHref() {
                     <div>
                         <div class="text-xs font-semibold text-ink">KONTAK &amp; SOSIAL MEDIA</div>
                         <div class="mt-3 flex flex-col items-start gap-2.5 text-xs">
+                            <button
+                                v-if="hasMultipleAdmins"
+                                type="button"
+                                class="inline-flex cursor-pointer items-center gap-2 hover:text-ink"
+                                @click="openGeneralContact"
+                            >
+                                <Icon name="message" size-class="h-4 w-4 shrink-0 text-accent-sky" />
+                                <span>WhatsApp Admin Resmi ({{ resolvedAdmins.length }} Admin)</span>
+                            </button>
                             <a
+                                v-else
                                 :href="adminContactHref()"
                                 :target="adminContactHref().startsWith('http') ? '_blank' : undefined"
                                 rel="noopener noreferrer"
                                 class="inline-flex items-center gap-2 hover:text-ink"
                             >
                                 <Icon name="message" size-class="h-4 w-4 shrink-0 text-accent-sky" />
-                                <span>{{ adminWhatsapp ? `WhatsApp ${adminWhatsapp}` : 'WhatsApp Admin Resmi' }}</span>
+                                <span>{{ primaryAdminPhone ? `WhatsApp ${primaryAdminPhone}` : 'WhatsApp Admin Resmi' }}</span>
                             </a>
                             <a
                                 href="https://www.instagram.com/masdaaa_jember/"
@@ -265,5 +301,12 @@ function adminContactHref() {
                 </div>
             </footer>
         </div>
+
+        <WhatsAppAdminModal
+            :show="waModalOpen"
+            :admins="resolvedAdmins"
+            :account="waModalAccount"
+            @close="closePicker"
+        />
     </div>
 </template>
